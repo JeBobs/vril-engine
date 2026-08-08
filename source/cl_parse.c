@@ -1222,7 +1222,18 @@ void CL_ParseServerMessage (void)
 			break;
 
 		case svc_useprint:
-			SCR_UsePrint (MSG_ReadByte (),MSG_ReadShort (),MSG_ReadByte ());
+			{
+				// locals first. these were the arguments to one SCR_UsePrint
+				// call, and argument evaluation order is unspecified - GCC goes
+				// left to right, MSVC right to left, swapping type and weapon.
+				// the short between them reads the same either way, so the cost
+				// always looked right.
+				int	useprint_type   = MSG_ReadByte ();
+				int	useprint_cost   = MSG_ReadShort ();
+				int	useprint_weapon = MSG_ReadByte ();
+
+				SCR_UsePrint (useprint_type, useprint_cost, useprint_weapon);
+			}
 			break;
 		case svc_maxammo:
 			hud_maxammo_starttime = sv.time;
@@ -1245,7 +1256,16 @@ void CL_ParseServerMessage (void)
 
 		case svc_rumble:
 #ifdef __WII__
-			Wiimote_Rumble ((int)MSG_ReadShort(), (int)MSG_ReadShort(), (int)MSG_ReadShort());
+			// Same unspecified-evaluation-order trap as svc_useprint above; all
+			// three arguments are the same type here, so it permutes the values
+			// rather than misreading the stream, but it is the same latent bug.
+			{
+				int	rumble_a = MSG_ReadShort();
+				int	rumble_b = MSG_ReadShort();
+				int	rumble_c = MSG_ReadShort();
+
+				Wiimote_Rumble (rumble_a, rumble_b, rumble_c);
+			}
 #else
 			// These platforms don't use this.
 			MSG_ReadShort();
@@ -1325,7 +1345,7 @@ void CL_ParseServerMessage (void)
 		case svc_updatekills:
 			i = MSG_ReadByte ();
 			if (i >= cl.maxclients)
-				Host_Error ("CL_ParseServerMessage: svc_updatepoints > MAX_SCOREBOARD");
+				Host_Error ("CL_ParseServerMessage: svc_updatekills > MAX_SCOREBOARD");
 			cl.scores[i].kills = MSG_ReadShort ();
 			break;
 

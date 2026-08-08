@@ -74,6 +74,7 @@ COMMON_OBJS = 	source/platform/nspire/cd_nspire.c \
 		source/menu/menu_audio.c \
 		source/menu/menu_controls.c \
 		source/menu/menu_bindings.c \
+		source/menu/menu_coop.c \
 		source/menu/menu_accessibility.c \
 		source/menu/menu_pause.c \
 		source/menu/menu_loadscreen.c \

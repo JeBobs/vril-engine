@@ -20,7 +20,9 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 // test_handler.c -- Handler for various engine tests kicked off during Pull Requests, used by headless emulators.
 
+#ifndef _XBOX
 #include <unistd.h>
+#endif // the XDK has no POSIX layer; nothing here needs it on Xbox
 #include "nzportable_def.h"
 
 #define NZP_TESTMODE_MAPBOOT    1   // Captures a screenshot after the client spawns, then exits the application.

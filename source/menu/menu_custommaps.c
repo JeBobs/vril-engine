@@ -29,7 +29,10 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include <pspiofilemgr.h>
 #elif __PSP2__
 #include <dirent.h>
-#include <psp2/io/fcntl.h> 
+#include <psp2/io/fcntl.h>
+#elif defined(_XBOX)
+// The XDK has no POSIX layer; directory enumeration is FindFirstFile/FindNextFile.
+#include <xtl.h>
 #elif defined(PLATFORM_SDL)
 #include <dirent.h>
 #else
@@ -139,6 +142,10 @@ typedef struct GlobalDir {
 #ifdef __PSP__
     SceUID 		dir;
     SceIoDirent dirent;
+#elif defined(_XBOX)
+    HANDLE			dir;
+    WIN32_FIND_DATA	find_data;
+    int				pending;	// FindFirstFile already produced an entry
 #else
     DIR 		*dir;
 	struct 		dirent *dp;
@@ -151,7 +158,7 @@ GlobalDir *Dir_Open(char *path)
     if (!d) {
 		return NULL;
 	}
-        
+
 #ifdef __PSP__
     d->dir = sceIoDopen(path);
     if (d->dir < 0) {
@@ -160,6 +167,30 @@ GlobalDir *Dir_Open(char *path)
     }
 
     memset(&d->dirent, 0, sizeof(SceIoDirent));
+#elif defined(_XBOX)
+    {
+        char joined[MAX_OSPATH];
+        char pattern[MAX_OSPATH];
+
+        // FindFirstFile wants a wildcard, and it hands back the first entry
+        // straight away -- hence the pending flag, so Dir_Read does not skip it.
+        //
+        // Sys_FixPath is not optional: com_gamedir is assembled with forward
+        // slashes, and the Xbox filesystem only accepts backslashes. fopen is
+        // redirected through the same normaliser in xbox_compat.h, but the
+        // Win32 directory API is called straight and has to be fixed here.
+        snprintf(joined, sizeof(joined), "%s\\*", path);
+        Sys_FixPath(joined, pattern, sizeof(pattern));
+
+        d->dir = FindFirstFile(pattern, &d->find_data);
+
+        if (d->dir == INVALID_HANDLE_VALUE) {
+            free(d);
+            return NULL;
+        }
+
+        d->pending = 1;
+    }
 #else
     d->dir = opendir(path);
     if (!d->dir) {
@@ -180,6 +211,17 @@ int Dir_Read(GlobalDir *d, char *out_name, size_t out_size)
 
     strlcpy(out_name, d->dirent.d_name, out_size);
     return 1;
+#elif defined(_XBOX)
+    if (!d->pending) {
+        if (!FindNextFile(d->dir, &d->find_data)) {
+            return 0;
+        }
+    }
+
+    d->pending = 0;
+
+    strlcpy(out_name, d->find_data.cFileName, out_size);
+    return 1;
 #else
     struct dirent *dp = readdir(d->dir);
     if (!dp) {
@@ -197,6 +239,8 @@ void Dir_Close(GlobalDir *d)
 
 #ifdef __PSP__
     sceIoDclose(d->dir);
+#elif defined(_XBOX)
+    FindClose(d->dir);
 #else
     closedir(d->dir);
 #endif
@@ -248,7 +292,16 @@ void Menu_CustomMaps_AddMap (char *map_name)
 					snprintf(custom_maps[num_user_maps].map_name_pretty, MAX_QPATH, "%s", settings_line);
 					break;
 				// Map desc lines
-				case 1 ... 8:
+				// Written out rather than `case 1 ... 8:` -- case ranges are a
+				// GCC extension and MSVC (the Xbox build) rejects them.
+				case 1:
+				case 2:
+				case 3:
+				case 4:
+				case 5:
+				case 6:
+				case 7:
+				case 8:
 					snprintf(custom_maps[num_user_maps].map_desc[total_settings_lines-1], MAX_QPATH, "%s", settings_line);
 					break;
 				case 9:

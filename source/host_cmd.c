@@ -476,7 +476,12 @@ void Host_Savegame_f (void)
 		}
 	}
 
+#ifdef _XBOX
+	// T: title data - survives data re-deploys and read-only discs
+	snprintf (name, MAX_OSPATH + 1, "%s/%s", Sys_SaveDir(), Cmd_Argv(1));
+#else
 	snprintf (name, MAX_OSPATH + 1, "%s/%s", com_gamedir, Cmd_Argv(1));
+#endif
 	COM_DefaultExtension (name, ".sav");
 
 	Con_Printf ("Saving game to %s...\n", name);
@@ -550,7 +555,11 @@ void Host_Loadgame_f (void)
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-truncation"
+#ifdef _XBOX
+	snprintf(name, MAX_OSPATH, "%s/%s", Sys_SaveDir(), Cmd_Argv(1));
+#else
 	snprintf(name, MAX_OSPATH, "%s/%s", com_gamedir, Cmd_Argv(1));
+#endif
 #pragma GCC diagnostic pop
 	COM_DefaultExtension (name, ".sav");
 
@@ -560,6 +569,15 @@ void Host_Loadgame_f (void)
 
 	Con_Printf ("Loading game from %s...\n", name);
 	f = fopen (name, "r");
+#ifdef _XBOX
+	if (!f)
+	{
+		// a save made before T: existed still lives in the game directory
+		snprintf(name, MAX_OSPATH, "%s/%s", com_gamedir, Cmd_Argv(1));
+		COM_DefaultExtension (name, ".sav");
+		f = fopen (name, "r");
+	}
+#endif
 	if (!f)
 	{
 		Con_Printf ("ERROR: couldn't open save file for reading.\n");

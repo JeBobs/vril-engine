@@ -245,6 +245,9 @@ void Menu_ButtonPress (void);
 void Menu_IncrementSlider (int dir);
 qboolean Menu_IsButtonHovered (int button_index);
 void Menu_ResetMenuButtons (void);
+// Shared by every options menu's APPLY button: writes config.cfg so the change
+// survives a power-off. See the definition for why that is not automatic.
+void Menu_ApplySettings (void);
 void Menu_KeyInput (int key);
 void Menu_UnbindCommand (char *command);
 void Menu_WaitForKeybind (int key);
@@ -302,6 +305,29 @@ void Menu_Audio_Set (void);
 void Menu_Controls_Set (void);
 void Menu_Bindings_Set (void);
 void Menu_Accessibility_Set (void);
+
+// First-boot display setup (menu_firstrun.c). Xbox-only, because the safe zone
+// it configures is: no other backend insets its 2D viewport.
+#ifdef _XBOX
+void Menu_FirstRun_Init (void);
+void Menu_FirstRun_Set (void);
+void Menu_FirstRun_Draw (void);
+#endif
+
+// Cooperative play (menu_coop.c). Menu_Coop_Available() reports whether a LAN
+// driver is registered; the main menu greys COOPERATIVE out when it is not.
+qboolean Menu_Coop_Available (void);
+void Menu_Coop_Set (void);
+void Menu_Coop_Draw (void);
+void Menu_Coop_Join_Set (void);
+void Menu_Coop_Join_Draw (void);
+void Menu_Coop_Connect (char *address);
+void Menu_Coop_IPKey (int key);
+// True while the direct-connect address is being edited, which takes over the
+// cursor keys -- Menu_KeyInput checks this first.
+extern qboolean	menu_coop_editing_ip;
+// Player count chosen on the Create Game screen; read by Menu_LoadMap.
+extern int		coop_maxplayers;
 
 // Platform specifics
 char *Platform_ReturnLoadingText (void);

@@ -1,0 +1,282 @@
+# Makefile.xbox -- Nazi Zombies: Portable for the Original Xbox
+#
+# Builds default.xbe (and an XISO) using RXDK: the retail Xbox SDK's headers,
+# libs and image tools, driven by a modern MSVC toolset instead of the 2003-era
+# compiler. Set RXDK_LIBS to the RXDK xbox directory, e.g.
+#
+#     export RXDK_LIBS="/c/Program Files (x86)/RXDK/xbox/"
+#
+# and run this from a shell that already has cl.exe/link.exe on PATH (i.e. from
+# a Visual Studio developer prompt, or after sourcing vcvars32.bat).
+#
+# This mirrors nzportable.vcxproj, which is the primary Windows build. The two
+# source lists are kept honest by `make -f Makefile.xbox checksync` -- run that
+# after adding or removing any file.
+
+# XBE stack size. NOT the 64 KB an XDK sample uses: Quake is stack-hungry and
+# blew straight past it during Host_Init -- Con_CheckResize alone puts a 16 KB
+# tbuf in one frame, and the first hardware crash faulted 66340 bytes below ebp
+# against a 65536-byte stack. 1 MB is conventional for Quake and trivial against
+# the console's 64 MB.
+XBE_STACK	:=	1048576
+
+# Without these imagebld writes a zeroed certificate. The high half of a title
+# ID is a two character publisher code and the low half a serial, so 0x4E5A0001
+# reads as "NZ" title 1; Microsoft allocated the licensed codes and "NZ" is not
+# among them. /TESTID and /TESTNAME are the unsigned image fields.
+#
+# Keep in step with XbeTitleId/XbeTitleName in nzportable.vcxproj.
+XBE_TITLEID	:=	0x4E5A0001
+XBE_TITLENAME	:=	NZ: Portable
+XBE_TITLEIMAGE	:=	source/platform/xbox/art/nzportable.xpr
+
+# ---- Output layout (mirrors the MSBuild layout) ---------------------------
+# PE/XBE/map/pdb   -> build/Game/<TargetName>.*     (vcxproj OutDir)
+# Deployable game  -> build/Xbox/<Config>/          (default.xbe/map + nzp/)
+# Packed images    -> build/ISO/<TargetName>.iso
+# Objects          -> build/obj/nzportable/<Config>/
+#
+# CONFIG matches the MSBuild configuration name so both toolchains land in the
+# same place; nothing downstream (nzpremote, nzpbuild) has to care which one
+# produced the XBE.
+CONFIG		?=	Release
+TARGET		:=	nzportable_Xbox_$(CONFIG)
+BUILD		:=	Build
+GAME_DIR	:=	$(BUILD)/Game
+STAGE_DIR	:=	$(BUILD)/Xbox/$(CONFIG)
+ISO_DIR		:=	$(BUILD)/ISO
+OBJ_DIR		:=	$(BUILD)/obj/nzportable/$(CONFIG)
+SOURCES		:=	source
+
+RXDK_LIBS	?=	/c/Program Files (x86)/RXDK/xbox/
+RXDK_BIN	:=	$(RXDK_LIBS)bin
+RXDK_INC	:=	$(RXDK_LIBS)include
+RXDK_LIB	:=	$(RXDK_LIBS)lib
+
+CC		:=	cl
+LD		:=	link
+
+#---------------------------------------------------------------------------------
+# options for code generation
+#
+# id386=0 mirrors Makefile.psp's -Did386="0": nzportable_def.h gates its x86
+# fast paths on __i386__, which MSVC never defines, so leaving it unset would
+# silently select the portable path anyway. Making it explicit documents that.
+#
+# /GS- and /arch:SSE match what the XDK CRT expects; the security cookie support
+# code is not present in the XDK's libcmt.
+#---------------------------------------------------------------------------------
+DEFINES		:=	-DXBOX -D_XBOX -DWIN32_LEAN_AND_MEAN -D_USE_MATH_DEFINES \
+			-DGLQUAKE -DPLATFORM_DIRECTORY=xbox -DPLATFORM_RENDERER=gl \
+			-Did386=0 -DMAX_AI_COUNT=24
+
+ifeq ($(DEBUG),1)
+DEFINES		+=	-D_DEBUG
+OPTFLAGS	:=	/Od /Zi
+XDK_LIBS	:=	xboxkrnl.lib libcmtd.lib xapilibd.lib d3d8d.lib d3dx8d.lib dsoundd.lib xgraphicsd.lib xonlined.lib
+else
+DEFINES		+=	-DNDEBUG
+OPTFLAGS	:=	/O2 /Oi /Gy
+XDK_LIBS	:=	xboxkrnl.lib libcmt.lib xapilib.lib d3d8.lib d3dx8.lib dsound.lib xgraphics.lib xonline.lib
+endif
+
+CFLAGS		:=	/nologo /c /MT /GS- /arch:SSE /W3 /wd4996 $(OPTFLAGS) $(DEFINES) \
+			/I"$(RXDK_INC)"
+
+CXXFLAGS	:=	$(CFLAGS) /EHs-c- /Zc:sizedDealloc-
+
+LDFLAGS		:=	/NOLOGO /SUBSYSTEM:CONSOLE /NODEFAULTLIB /FIXED:NO /IGNORE:4254 /BASE:0x10000 \
+			/LIBPATH:"$(RXDK_LIB)"
+
+#---------------------------------------------------------------------------------
+# Source list -- SINGLE SOURCE OF TRUTH.
+#
+# Derived from Makefile.ctr's COMMON_OBJS (the 3DS build is the closest
+# analogue: little-endian, GL 1.x fixed function, gamepad). Differences:
+#   - platform/ctr/*        -> platform/xbox/*
+#   - net_bsd -> net_xbox, net_udpctr -> net_udpxbox (XNet exposes a Winsock
+#     BSD sockets layer, so the 3DS driver ports over nearly line for line);
+#     net_dgrm is taken verbatim apart from its BAN_TEST include block
+#   - circle_pad_pro / touch_ctr dropped (3DS-only hardware)
+#   - platform/xbox/fakeglx/fakeglx.cpp added (the GL 1.x -> D3D8 shim)
+#---------------------------------------------------------------------------------
+CFILES		:=	\
+	system.c \
+	test_handler.c \
+	chase.c \
+	cl_hud.c \
+	cl_demo.c \
+	cl_input.c \
+	cl_main.c \
+	cl_parse.c \
+	cl_tent.c \
+	cl_slist.c \
+	platform/xbox/bsp_strlcpy.c \
+	platform/xbox/xbox_compat.c \
+	platform/xbox/xbox_net.c \
+	platform/xbox/xbox_remote.c \
+	platform/xbox/xbox_crash.c \
+	platform/xbox/xbox_launch.c \
+	cmd.c \
+	platform/xbox/common.c \
+	console.c \
+	crc.c \
+	cvar.c \
+	host.c \
+	host_cmd.c \
+	keys.c \
+	mathlib.c \
+	matrixlib.c \
+	menu/menu_sys.c \
+	menu/menu.c \
+	menu/menu_custommaps.c \
+	menu/menu_helper.c \
+	menu/menu_main.c \
+	menu/menu_stockmaps.c \
+	menu/menu_lobby.c \
+	menu/menu_gamesettings.c \
+	menu/menu_configuration.c \
+	menu/menu_video.c \
+	menu/menu_audio.c \
+	menu/menu_controls.c \
+	menu/menu_bindings.c \
+	menu/menu_firstrun.c \
+	menu/menu_coop.c \
+	menu/menu_accessibility.c \
+	menu/menu_pause.c \
+	menu/menu_loadscreen.c \
+	menu/menu_bios.c \
+	menu/menu_credits.c \
+	platform/xbox/platform_menu.c \
+	net_loop.c \
+	platform/xbox/net_xbox.c \
+	platform/xbox/net_dgrm.c \
+	platform/xbox/net_udpxbox.c \
+	platform/xbox/net_main.c \
+	net_vcr.c \
+	pr_cmds.c \
+	pr_edict.c \
+	pr_exec.c \
+	sv_main.c \
+	sv_move.c \
+	sv_phys.c \
+	sv_user.c \
+	view.c \
+	wad.c \
+	world.c \
+	zone.c \
+	platform/xbox/sys_xbox.c \
+	snd_dma.c \
+	snd_mix.c \
+	snd_mem.c \
+	images.c \
+	platform/xbox/snd_xbox.c \
+	platform/xbox/in_xbox.c \
+	platform/xbox/music.c \
+	snd_music.c \
+	platform/xbox/gl/gl_qmb.c \
+	platform/xbox/gl/gl_decal.c \
+	platform/xbox/gl/gl_draw.c \
+	render/r_fog.c \
+	platform/xbox/gl/gl_fog.c \
+	platform/xbox/gl/gl_mesh.c \
+	platform/xbox/gl/gl_model.c \
+	render/r_entity_fragments.c \
+	render/r_light.c \
+	platform/xbox/gl/gl_rmain.c \
+	platform/xbox/gl/gl_rmisc.c \
+	platform/xbox/gl/gl_rsurf.c \
+	platform/xbox/gl/gl_screen.c \
+	platform/xbox/gl/gl_warp.c \
+	platform/xbox/gl/gl_vidxbox.c \
+	platform/xbox/r_part.c \
+	crypter.c
+
+CPPFILES	:=	\
+	platform/xbox/fakeglx/fakeglx.cpp
+
+OBJS		:=	$(addprefix $(OBJ_DIR)/,$(CFILES:.c=.obj)) \
+			$(addprefix $(OBJ_DIR)/,$(CPPFILES:.cpp=.obj))
+
+.PHONY: all clean checksync probe iso stage paths
+
+all: stage
+
+$(OBJ_DIR)/%.obj: $(SOURCES)/%.c source/_build_info.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) /Fo"$@" "$<"
+
+$(OBJ_DIR)/%.obj: $(SOURCES)/%.cpp source/_build_info.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CXXFLAGS) /Fo"$@" "$<"
+
+# Same generated header Makefile.ctr produces; source/system.c includes it and
+# the build fails without it.
+source/_build_info.h:
+	@rm -rf $(CURDIR)/source/_build_info.h
+	@echo "#define GIT_HASH \"$(shell git rev-parse --short HEAD)$(shell git diff --quiet || echo -dirty)\"" > $(CURDIR)/source/_build_info.h
+	@echo "#define GIT_BRANCH \"$(shell git rev-parse --abbrev-ref HEAD)\"" >> $(CURDIR)/source/_build_info.h
+	@echo "#define BUILD_DATE \"$(shell date -u +"%Y-%m-%dT%H:%M:%SZ")\"" >> $(CURDIR)/source/_build_info.h
+
+$(GAME_DIR)/$(TARGET).exe: $(OBJS)
+	@mkdir -p $(GAME_DIR)
+	$(LD) $(LDFLAGS) /MAP:"$(GAME_DIR)/$(TARGET).map" /OUT:"$@" $(OBJS) $(XDK_LIBS)
+
+# patchSubsystem stamps the PE as an Xbox image (0x000E) so imagebld will accept
+# it; imagebld then produces the actual XBE.
+$(GAME_DIR)/$(TARGET).xbe: $(GAME_DIR)/$(TARGET).exe
+	"$(RXDK_BIN)/patchSubsystem.exe" -i="$<" -s=0x000E
+	"$(RXDK_BIN)/imagebld.exe" /in:"$<" /out:"$@" /nologo /stack:$(XBE_STACK) /debug /nolibwarn /DONTMOUNTUD /TESTID:$(XBE_TITLEID) /TESTNAME:"$(XBE_TITLENAME)" /TITLEIMAGE:"$(XBE_TITLEIMAGE)"
+
+# Stage the deployable game. The .map rides along as default.map because a
+# retail console reports raw addresses only -- without the symbols from this
+# exact XBE beside it, a crash dump cannot be read back.
+stage: $(GAME_DIR)/$(TARGET).xbe
+	@mkdir -p $(STAGE_DIR)
+	cp "$(GAME_DIR)/$(TARGET).xbe" "$(STAGE_DIR)/default.xbe"
+	@test -f "$(GAME_DIR)/$(TARGET).map" && cp "$(GAME_DIR)/$(TARGET).map" "$(STAGE_DIR)/default.map" || true
+	@echo "staged -> $(STAGE_DIR)"
+
+# Pack the staged directory into an XISO. NZP_DATA should point at a directory
+# containing nzp/ (assets + progs.dat); it is mirrored in rather than copied
+# every time, since it is ~100 MB and changes far less often than the XBE.
+iso: stage
+	@test -n "$(NZP_DATA)" || (echo "set NZP_DATA=<dir containing nzp/>" && false)
+	cp -r "$(NZP_DATA)"/* "$(STAGE_DIR)/"
+	@mkdir -p $(ISO_DIR)
+	"$(RXDK_BIN)/xdvdfs.exe" pack "$(STAGE_DIR)" "$(ISO_DIR)/$(TARGET).iso"
+	@echo "packed -> $(ISO_DIR)/$(TARGET).iso"
+
+# Report the XBE's stack reservation -- easy to get wrong and it manifests as a
+# crash deep inside the QuakeC VM rather than anywhere obvious.
+probe: $(GAME_DIR)/$(TARGET).xbe
+	@"$(RXDK_BIN)/imagebld.exe" /dump "$(GAME_DIR)/$(TARGET).xbe" | grep -i stack || true
+
+# Print the resolved layout. Handy when a script or a person is trying to work
+# out where a given artefact actually landed.
+paths:
+	@echo "CONFIG     $(CONFIG)"
+	@echo "TARGET     $(TARGET)"
+	@echo "game       $(GAME_DIR)/$(TARGET).{exe,xbe,map}"
+	@echo "stage      $(STAGE_DIR)/default.{xbe,map}"
+	@echo "iso        $(ISO_DIR)/$(TARGET).iso"
+	@echo "objects    $(OBJ_DIR)"
+
+#---------------------------------------------------------------------------------
+# Gate this file's source list against nzportable.vcxproj so the two builds
+# cannot silently drift apart.
+#---------------------------------------------------------------------------------
+checksync:
+	@echo "$(CFILES) $(CPPFILES)" | tr ' ' '\n' | grep -v '^$$' | sed 's|^|source/|' | tr '/' '\\' | sort -u > /tmp/nzp_make.lst
+	@grep -o 'ClCompile Include="[^"]*"' nzportable.vcxproj | sed 's/ClCompile Include="//; s/"$$//' | sort -u > /tmp/nzp_proj.lst
+	@if diff -u /tmp/nzp_make.lst /tmp/nzp_proj.lst; then \
+		echo "checksync: Makefile.xbox and nzportable.vcxproj agree ($$(wc -l < /tmp/nzp_make.lst) files)"; \
+	else \
+		echo "checksync: FAILED -- source lists differ (< Makefile.xbox, > nzportable.vcxproj)"; \
+		exit 1; \
+	fi
+
+clean:
+	@echo clean ...
+	@rm -rf $(CURDIR)/source/_build_info.h
+	@rm -rf $(BUILD)

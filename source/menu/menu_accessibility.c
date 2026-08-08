@@ -82,8 +82,7 @@ void Menu_Accessibility_ApplyMonthSpoof (void)
 
 void Menu_Accessibility_ApplySettings (void)
 {
-	// no op
-	Menu_SetSound(MENU_SND_ENTER);
+	Menu_ApplySettings();
 }
 
 /*

@@ -888,7 +888,11 @@ void SV_UpdateToReliableMessages (void)
 				MSG_WriteShort (&client->message, host_client->edict->v.kills);
 			}
 
-			host_client->old_points = host_client->edict->v.points;
+			// This used to write back old_points/v.points -- a copy-paste from
+			// the svc_updatepoints loop above. old_kills therefore never caught
+			// up with v.kills, so once a player had a single kill this whole
+			// block re-broadcast every frame for the rest of the map.
+			host_client->old_kills = host_client->edict->v.kills;
 		}
 	}
 

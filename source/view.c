@@ -46,6 +46,23 @@ cvar_t	scr_ofsz = {"scr_ofsz","0", false};
 cvar_t	cl_rollspeed = {"cl_rollspeed", "200"};
 cvar_t	cl_rollangle = {"cl_rollangle", "2.0"};
 
+// Accessibility: movement-induced camera roll. 1 keeps the classic Quake sway,
+// 0 holds the horizon level. See V_CalcViewRoll.
+cvar_t	cl_viewtilt = {"cl_viewtilt", "1", true};
+
+// See View Bobbing Code Block
+#define VIEWBOB_REFERENCE_HEIGHT	1080.0f
+
+// Camera bob while WALKING. A scale, not a switch: 0 off, 1 stock. Weapon bob
+// and every other shake (damage kick, idle sway) are separate and unaffected.
+cvar_t	cl_viewbob = {"cl_viewbob", "1", true};
+
+// Camera bob while SPRINTING, scaled independently. Walk bob is ambient and
+// runs constantly; sprint bob only appears while committed to a sprint and is
+// most of what makes sprinting read as fast, so switching one off should not
+// cost the other.
+cvar_t	cl_viewbob_sprint = {"cl_viewbob_sprint", "1", true};
+
 cvar_t	cl_bob = {"cl_bob","0.02", false};
 cvar_t	cl_bobcycle = {"cl_bobcycle","0.06", false};
 cvar_t	cl_bobup = {"cl_bobup","0.02", false};//BLUB changed to 0.02
@@ -928,8 +945,16 @@ void V_CalcViewRoll (void)
 {
 	float		side;
 
-	side = V_CalcRoll (cl_entities[cl.viewentity].angles, cl.velocity);
-	r_refdef.viewangles[ROLL] += side;
+	// Movement roll tilts the camera when you travel sideways relative to where
+	// you are looking. It is a Quake-ism that reads as the horizon swaying, and
+	// is a common motion-sickness trigger, so it is optional. Defaulted on to
+	// leave every existing platform exactly as it was; the Xbox config turns it
+	// off, since a dual-analog pad strafes far more constantly than a keyboard.
+	if (cl_viewtilt.value)
+	{
+		side = V_CalcRoll (cl_entities[cl.viewentity].angles, cl.velocity);
+		r_refdef.viewangles[ROLL] += side;
+	}
 
 	if (v_dmg_time > 0)
 	{
@@ -1185,9 +1210,25 @@ void V_CalcRefdef (void)
 	vbob[1] = V_CalcVBob(speed,1) * cl_bob.value * 50;
 	vbob[2] = V_CalcVBob(speed,2) * cl_bob.value * 50;
 
-	r_refdef.viewangles[YAW] = angledelta(r_refdef.viewangles[YAW] + (vbob[0] * 0.1f));
-	r_refdef.viewangles[PITCH] = angledelta(r_refdef.viewangles[PITCH] + (vbob[1] * 0.1f));
-	r_refdef.viewangles[ROLL] = anglemod(r_refdef.viewangles[ROLL] + (vbob[2] * 0.05f));
+	{
+		float bobscale = (cl.stats[STAT_ZOOM] == 3)
+					   ? cl_viewbob_sprint.value
+					   : cl_viewbob.value;
+
+		if (bobscale < 0.0f)
+			bobscale = 0.0f;
+
+		// JeBobs - scaled view bobbing to the screen height against a reference height of 1080
+		// so that it's consistent across resolutions. it was NAUSEATING at 640x480 on Xbox
+		bobscale *= (float)vid.height / VIEWBOB_REFERENCE_HEIGHT;
+
+		if (bobscale > 0.0f)
+		{
+			r_refdef.viewangles[YAW] = angledelta(r_refdef.viewangles[YAW] + (vbob[0] * 0.1f * bobscale));
+			r_refdef.viewangles[PITCH] = angledelta(r_refdef.viewangles[PITCH] + (vbob[1] * 0.1f * bobscale));
+			r_refdef.viewangles[ROLL] = anglemod(r_refdef.viewangles[ROLL] + (vbob[2] * 0.05f * bobscale));
+		}
+	}
 
 
 
@@ -1698,6 +1739,9 @@ void V_Init (void)
 	Cvar_RegisterVariable (&scr_ofsz);
 	Cvar_RegisterVariable (&cl_rollspeed);
 	Cvar_RegisterVariable (&cl_rollangle);
+	Cvar_RegisterVariable (&cl_viewtilt);
+	Cvar_RegisterVariable (&cl_viewbob);
+	Cvar_RegisterVariable (&cl_viewbob_sprint);
 	Cvar_RegisterVariable (&cl_bob);
 	Cvar_RegisterVariable (&cl_bobcycle);
 	Cvar_RegisterVariable (&cl_bobup);

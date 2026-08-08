@@ -39,8 +39,7 @@ void Menu_Audio_Set (void)
 
 void Menu_Volume_ApplySettings (void)
 {
-	// no op
-	Menu_SetSound(MENU_SND_ENTER);
+	Menu_ApplySettings();
 }
 
 /*

@@ -36,6 +36,11 @@ void IN_ClearStates (void);
 void IN_SwitchKeyboard (void);
 #endif // __3DS__, __SWITCH__
 
+#ifdef _XBOX
+void IN_ProcessEvents (void);
+// polls the gamepad and emits Key_Event edges; called from Sys_SendKeyEvents
+#endif // _XBOX
+
 #ifdef __WII__
 void Wiimote_Rumble (int low_frequency, int high_frequency, int duration);
 #endif // __WII__

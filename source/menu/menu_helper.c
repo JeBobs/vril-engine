@@ -132,6 +132,18 @@ void Menu_LoadMap (char *selected_map)
 		Cbuf_AddText ("disconnect\n");
 	}
 	Cbuf_AddText ("cd stop\n");
+
+	// order is important here
+	if (menu_is_solo) {
+		Cbuf_AddText ("maxplayers 1\n");
+		Cbuf_AddText ("coop 0\n");
+	} else {
+		char players_command[32];
+		snprintf (players_command, sizeof(players_command), "maxplayers %i\n", coop_maxplayers);
+		Cbuf_AddText (players_command);
+		Cbuf_AddText ("coop 1\n");
+	}
+
 	snprintf (map_command, sizeof(map_command), "map %s\n", map_loadname);
 	Cbuf_AddText (map_command);
 	loadingScreen = 1;
@@ -146,11 +158,31 @@ void Menu_ExitMap (void)
 	// Unload textures
 #ifdef __PSP__
 	GL_UnloadAllTextures();
-#elif defined(__3DS__) || defined (__PSP2__)
+#elif defined(__3DS__) || defined (__PSP2__) || defined(_XBOX)
 	GL_UnloadTextures();
 #endif
 	// Enter main menu
 	Menu_Main_Set();
+}
+
+/*
+=======================
+Menu_ApplySettings
+
+What every APPLY button in the options menus does.
+
+All four used to be a click sound and a "no op" comment. The settings were live
+either way, so the button looked like it worked - but nothing persisted, since
+config.cfg was only written from Host_Shutdown. That holds up on a desktop,
+where quitting is how you leave a game, and not on a console that gets switched
+off at the plug.
+=======================
+*/
+void Menu_ApplySettings (void)
+{
+	Menu_SetSound (MENU_SND_ENTER);
+
+	Host_WriteConfiguration ();
 }
 
 void Menu_SetOptionCvar (cvar_t option, char *option_string, int min_option_value, int max_option_value, float increment_amount)

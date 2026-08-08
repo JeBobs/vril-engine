@@ -1,0 +1,11 @@
+// Title image for the XBE certificate, embedded by imagebld /TITLEIMAGE.
+// Regenerate nzportable.xpr after editing the tga:
+//     cd source/platform/xbox/art && "%RXDK_LIBS%\bin\bundler.exe" nzportable.rdf
+out_packedresource "nzportable.xpr"
+
+Texture TitleImage
+{
+	source	"nzportable.tga"
+	format	D3DFMT_DXT1
+	levels	1
+}

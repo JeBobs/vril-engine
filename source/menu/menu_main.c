@@ -58,6 +58,11 @@ Menu_Main_Draw
 */
 void Menu_Main_Draw (void)
 {
+	// Button indices have to stay contiguous for the cursor to walk them, so
+	// they are counted out rather than hard-coded -- COOPERATIVE occupies one
+	// only when it is selectable.
+	int button_index;
+
 	// Background
 	Menu_DrawCustomBackground (true);
 
@@ -69,20 +74,34 @@ void Menu_Main_Draw (void)
 
 	if (!in_submenu) {
 		Menu_DrawButton(1, 0, "SOLO", "Play Solo.", Menu_Solo);
-		Menu_DrawGreyButton(2, "COOPERATIVE");
+
+		// COOPERATIVE was a permanently greyed placeholder until menu_coop.c
+		// was written. It stays grey where there is no LAN driver to host or
+		// join with, which is what net_numlandrivers == 0 means.
+		if (Menu_Coop_Available()) {
+			Menu_DrawButton(2, 1, "COOPERATIVE", "Play with Friends over your Network.", Menu_Coop_Set);
+			button_index = 2;
+		} else {
+			Menu_DrawGreyButton(2, "COOPERATIVE");
+			button_index = 1;
+		}
 
 		Menu_DrawDivider(3);
 
-		Menu_DrawButton(3, 1, "CONFIGURATION", "Tweak Game Related Options", Menu_Configuration_Set);
-		Menu_DrawButton(4, 2, "CHARACTER BIOS", "View Character Bios", Menu_Bios_Set);
+		// Upstream's integer rows, with the counted button indices coop needs.
+		// Menu_DrawButton takes its row as an int, so the old 3.25/4.25/5.50
+		// fractions were always truncated anyway; the indices have to be counted
+		// because COOPERATIVE only occupies one when a LAN driver exists.
+		Menu_DrawButton(3, button_index++, "CONFIGURATION", "Tweak Game Related Options", Menu_Configuration_Set);
+		Menu_DrawButton(4, button_index++, "CHARACTER BIOS", "View Character Bios", Menu_Bios_Set);
 
 		Menu_DrawDivider(5);
 
-		Menu_DrawButton(5, 3, "CREDITS", "NZ:P Team + Special Thanks", Menu_Credits_Set);
+		Menu_DrawButton(5, button_index++, "CREDITS", "NZ:P Team + Special Thanks", Menu_Credits_Set);
 
 		Menu_DrawDivider(6);
 
-		Menu_DrawButton(6, 4, "QUIT GAME", "Return to Home Screen", Menu_EnterSubMenu);
+		Menu_DrawButton(6, button_index, "QUIT GAME", "Return to Home Screen", Menu_EnterSubMenu);
 
 		Menu_DrawSocialBadge (1, MENU_SOC_YOUTUBE);
 		Menu_DrawSocialBadge (2, MENU_SOC_BLUESKY);

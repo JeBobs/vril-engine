@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  nzportable.vcxproj : Nazi Zombies: Portable for the Original Xbox.
+
+  Builds against RXDK: the retail Xbox SDK's headers, libs and image tools,
+  driven by a modern MSVC toolset rather than the 2003-era compiler. Requires
+  the RXDK_LIBS environment variable to point at the RXDK xbox directory.
+
+  Mirrored by Makefile.xbox; keep the two source lists in step with
+  make -f Makefile.xbox checksync.
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>16.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{7B2E4C10-9A31-4D6F-B8E5-2C1F0A3D9E44}</ProjectGuid>
+    <RootNamespace>nzportable</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <ProjectName>nzportable</ProjectName>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <!-- RXDK works with any modern toolset; pick whichever this VS ships. -->
+    <PlatformToolset Condition="'$(VisualStudioVersion)' == '16.0'">v142</PlatformToolset>
+    <PlatformToolset Condition="'$(VisualStudioVersion)' == '17.0'">v143</PlatformToolset>
+    <PlatformToolset Condition="'$(VisualStudioVersion)' == '18.0'">v145</PlatformToolset>
+    <PlatformToolset Condition="'$(PlatformToolset)' == ''">v142</PlatformToolset>
+    <CharacterSet>NotSet</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <!-- RXDK headers must precede the Windows SDK; VC_IncludePath is still
+         needed for stdbool.h/stdint.h, which the XDK include dir lacks. -->
+    <IncludePath>$(RXDK_LIBS)include;$(VC_IncludePath)</IncludePath>
+    <ExternalIncludePath>$(RXDK_LIBS)include</ExternalIncludePath>
+    <LibraryPath>$(RXDK_LIBS)lib</LibraryPath>
+    <ReferencePath>$(RXDK_LIBS)lib</ReferencePath>
+    <LibraryWPath />
+    <ExcludePath>$(CommonExcludePath);$(RXDK_LIBS)lib</ExcludePath>
+    <!--
+      Output layout:
+
+        build/Game/                  linker output - PE, XBE, .map, .pdb
+        build/Xbox/<Config>/         deployable staging, and the ISO root
+        build/ISO/<Target>.iso       packed XISOs
+        build/obj/nzportable/<Cfg>/  intermediates
+
+      Every configuration shares build/Game, so TargetName carries the config
+      rather than the directory doing it - that is what keeps the ISO stem,
+      the .map name and the deployed XBE all traceable to one build.
+    -->
+    <OutDir>$(ProjectDir)Build\Game\</OutDir>
+    <IntDir>$(ProjectDir)Build\obj\nzportable\$(Configuration)\</IntDir>
+    <XboxStageDir>$(ProjectDir)Build\Xbox\$(Configuration)\</XboxStageDir>
+    <XboxIsoDir>$(ProjectDir)Build\ISO\</XboxIsoDir>
+    <!--
+      Without these imagebld writes a zeroed certificate, so dashboards label
+      the game from its folder and the title has no identity of its own.
+
+      The high half of a title ID is a two character publisher code and the low
+      half a serial, so 0x4E5A0001 reads as "NZ" title 1. Microsoft allocated
+      the licensed codes ("MS", "EA", "TQ" and so on) and "NZ" isn't among them.
+
+      /TEST* are the cert fields an unsigned image carries, which is what this
+      is; the signed equivalents would need a key we don't have.
+    -->
+    <XbeTitleId>0x4E5A0001</XbeTitleId>
+    <XbeTitleName>NZ: Portable</XbeTitleName>
+    <XbeTitleImage>$(ProjectDir)source\platform\xbox\art\nzportable.xpr</XbeTitleImage>
+    <LinkIncremental>false</LinkIncremental>
+    <TargetName>nzportable_Xbox_$(Configuration)</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+      <ConformanceMode>false</ConformanceMode>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>XBOX;_XBOX;WIN32_LEAN_AND_MEAN;_USE_MATH_DEFINES;GLQUAKE;PLATFORM_DIRECTORY=xbox;PLATFORM_RENDERER=gl;id386=0;MAX_AI_COUNT=24;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- The XDK CRT has no security-cookie support code. -->
+      <BufferSecurityCheck>false</BufferSecurityCheck>
+      <ControlFlowGuard>false</ControlFlowGuard>
+      <SupportJustMyCode>false</SupportJustMyCode>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Debug'">MultiThreadedDebug</RuntimeLibrary>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Release'">MultiThreaded</RuntimeLibrary>
+      <EnableEnhancedInstructionSet>StreamingSIMDExtensions</EnableEnhancedInstructionSet>
+      <AdditionalOptions>/arch:SSE %(AdditionalOptions)</AdditionalOptions>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <!-- C4996: the XDK CRT predates the _s functions MSVC now recommends. -->
+      <DisableSpecificWarnings>4996</DisableSpecificWarnings>
+    </ClCompile>
+    <ClCompile Condition="'$(Configuration)'=='Release'">
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <IgnoreAllDefaultLibraries>true</IgnoreAllDefaultLibraries>
+      <AdditionalDependencies Condition="'$(Configuration)'=='Debug'">xboxkrnl.lib;libcmtd.lib;xapilibd.lib;d3d8d.lib;d3dx8d.lib;dsoundd.lib;xgraphicsd.lib;xonlined.lib</AdditionalDependencies>
+      <AdditionalDependencies Condition="'$(Configuration)'=='Release'">xboxkrnl.lib;libcmt.lib;xapilib.lib;d3d8.lib;d3dx8.lib;dsound.lib;xgraphics.lib;xonline.lib</AdditionalDependencies>
+      <GenerateMapFile>true</GenerateMapFile>
+      <FixedBaseAddress>false</FixedBaseAddress>
+      <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
+      <BaseAddress>0x10000</BaseAddress>
+      <AdditionalOptions>/ignore:4254 %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+    <!--
+      _build_info.h is generated by the GenerateBuildInfo target below rather
+      than a PreBuildEvent. The inline batch version could not survive MSBuild's
+      own escaping: %DATE% contains the sequence %DA, which MSBuild decodes as a
+      hex escape (0xDA) before cmd ever sees it, so the stamp came out as garbage
+      and the remaining lines of the script died with it.
+    -->
+    <PostBuildEvent>
+      <Message>Creating Xbox Image...</Message>
+      <!--
+        Stamp the PE as an Xbox image (0x000E), build the XBE, then stage it.
+
+        The .map is staged next to the XBE as default.map on purpose: a retail
+        console gives back nothing but raw addresses, so the crash dump is only
+        readable if the symbols that shipped with that exact XBE are kept beside
+        it. nzpremote.py symbolicate looks here first.
+
+        Game data is NOT copied here - it is ~100 MB and changes far less often
+        than the executable. tools/xboxbuild/nzpbuild.py stage does that.
+      -->
+      <Command>"$(RXDK_LIBS)bin\patchSubsystem.exe" -i="$(OutDir)$(TargetFileName)" -s=0x000E
+"$(RXDK_LIBS)bin\imagebld.exe" /in:"$(OutDir)$(TargetFileName)" /out:"$(OutDir)$(TargetName).xbe" /nologo /stack:1048576 /debug /nolibwarn /DONTMOUNTUD /TESTID:$(XbeTitleId) /TESTNAME:"$(XbeTitleName)" /TITLEIMAGE:"$(XbeTitleImage)"
+if not exist "$(XboxStageDir)" mkdir "$(XboxStageDir)"
+copy /Y "$(OutDir)$(TargetName).xbe" "$(XboxStageDir)default.xbe"
+copy /Y "$(OutDir)$(TargetName).map" "$(XboxStageDir)default.map"</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="source\system.c" />
+    <ClCompile Include="source\test_handler.c" />
+    <ClCompile Include="source\chase.c" />
+    <ClCompile Include="source\cl_hud.c" />
+    <ClCompile Include="source\cl_demo.c" />
+    <ClCompile Include="source\cl_input.c" />
+    <ClCompile Include="source\cl_main.c" />
+    <ClCompile Include="source\cl_parse.c" />
+    <ClCompile Include="source\cl_tent.c" />
+    <ClCompile Include="source\cl_slist.c" />
+    <ClCompile Include="source\platform\xbox\bsp_strlcpy.c" />
+    <ClCompile Include="source\platform\xbox\xbox_compat.c" />
+    <ClCompile Include="source\platform\xbox\xbox_net.c" />
+    <ClCompile Include="source\platform\xbox\xbox_remote.c" />
+    <ClCompile Include="source\platform\xbox\xbox_crash.c" />
+    <ClCompile Include="source\platform\xbox\xbox_launch.c" />
+    <ClCompile Include="source\cmd.c" />
+    <ClCompile Include="source\platform\xbox\common.c" />
+    <ClCompile Include="source\console.c" />
+    <ClCompile Include="source\crc.c" />
+    <ClCompile Include="source\cvar.c" />
+    <ClCompile Include="source\host.c" />
+    <ClCompile Include="source\host_cmd.c" />
+    <ClCompile Include="source\keys.c" />
+    <ClCompile Include="source\mathlib.c" />
+    <ClCompile Include="source\matrixlib.c" />
+    <ClCompile Include="source\menu\menu_sys.c" />
+    <ClCompile Include="source\menu\menu.c" />
+    <ClCompile Include="source\menu\menu_custommaps.c" />
+    <ClCompile Include="source\menu\menu_helper.c" />
+    <ClCompile Include="source\menu\menu_main.c" />
+    <ClCompile Include="source\menu\menu_stockmaps.c" />
+    <ClCompile Include="source\menu\menu_lobby.c" />
+    <ClCompile Include="source\menu\menu_gamesettings.c" />
+    <ClCompile Include="source\menu\menu_configuration.c" />
+    <ClCompile Include="source\menu\menu_video.c" />
+    <ClCompile Include="source\menu\menu_audio.c" />
+    <ClCompile Include="source\menu\menu_controls.c" />
+    <ClCompile Include="source\menu\menu_bindings.c" />
+    <ClCompile Include="source\menu\menu_coop.c" />
+    <ClCompile Include="source\menu\menu_firstrun.c" />
+    <ClCompile Include="source\menu\menu_accessibility.c" />
+    <ClCompile Include="source\menu\menu_pause.c" />
+    <ClCompile Include="source\menu\menu_loadscreen.c" />
+    <ClCompile Include="source\menu\menu_bios.c" />
+    <ClCompile Include="source\menu\menu_credits.c" />
+    <ClCompile Include="source\platform\xbox\platform_menu.c" />
+    <ClCompile Include="source\net_loop.c" />
+    <ClCompile Include="source\platform\xbox\net_xbox.c" />
+    <ClCompile Include="source\platform\xbox\net_dgrm.c" />
+    <ClCompile Include="source\platform\xbox\net_udpxbox.c" />
+    <ClCompile Include="source\platform\xbox\net_main.c" />
+    <ClCompile Include="source\net_vcr.c" />
+    <ClCompile Include="source\pr_cmds.c" />
+    <ClCompile Include="source\pr_edict.c" />
+    <ClCompile Include="source\pr_exec.c" />
+    <ClCompile Include="source\sv_main.c" />
+    <ClCompile Include="source\sv_move.c" />
+    <ClCompile Include="source\sv_phys.c" />
+    <ClCompile Include="source\sv_user.c" />
+    <ClCompile Include="source\view.c" />
+    <ClCompile Include="source\wad.c" />
+    <ClCompile Include="source\world.c" />
+    <ClCompile Include="source\zone.c" />
+    <ClCompile Include="source\platform\xbox\sys_xbox.c" />
+    <ClCompile Include="source\snd_dma.c" />
+    <ClCompile Include="source\snd_mix.c" />
+    <ClCompile Include="source\snd_mem.c" />
+    <ClCompile Include="source\images.c" />
+    <ClCompile Include="source\platform\xbox\snd_xbox.c" />
+    <ClCompile Include="source\platform\xbox\in_xbox.c" />
+    <ClCompile Include="source\platform\xbox\music.c" />
+    <ClCompile Include="source\snd_music.c" />
+    <ClCompile Include="source\platform\xbox\gl\gl_qmb.c" />
+    <ClCompile Include="source\platform\xbox\gl\gl_decal.c" />
+    <ClCompile Include="source\platform\xbox\gl\gl_draw.c" />
+    <ClCompile Include="source\render\r_fog.c" />
+    <ClCompile Include="source\platform\xbox\gl\gl_fog.c" />
+    <ClCompile Include="source\platform\xbox\gl\gl_mesh.c" />
+    <ClCompile Include="source\platform\xbox\gl\gl_model.c" />
+    <ClCompile Include="source\render\r_entity_fragments.c" />
+    <ClCompile Include="source\render\r_light.c" />
+    <ClCompile Include="source\platform\xbox\gl\gl_rmain.c" />
+    <ClCompile Include="source\platform\xbox\gl\gl_rmisc.c" />
+    <ClCompile Include="source\platform\xbox\gl\gl_rsurf.c" />
+    <ClCompile Include="source\platform\xbox\gl\gl_screen.c" />
+    <ClCompile Include="source\platform\xbox\gl\gl_warp.c" />
+    <ClCompile Include="source\platform\xbox\gl\gl_vidxbox.c" />
+    <ClCompile Include="source\platform\xbox\r_part.c" />
+    <ClCompile Include="source\crypter.c" />
+    <ClCompile Include="source\platform\xbox\fakeglx\fakeglx.cpp">
+      <ExceptionHandling>false</ExceptionHandling>
+      <AdditionalOptions>/Zc:sizedDealloc- %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!--
+    Generates source/_build_info.h, the same header Makefile.ctr produces and
+    source/system.c includes. Done as a target rather than a PreBuildEvent so
+    the values are computed by MSBuild instead of a batch script: Exec captures
+    git's output directly, and the timestamp comes from a property function, so
+    nothing has to survive two layers of escaping.
+
+    It rewrites the file every build on purpose. The stamp is what tells you at
+    a glance on the console whether the XBE you are looking at is the one you
+    just deployed, so it must never be stale.
+  -->
+  <Target Name="GenerateBuildInfo" BeforeTargets="ClCompile">
+    <Exec Command="git rev-parse --short HEAD" ConsoleToMSBuild="true" StandardOutputImportance="low" ContinueOnError="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="NzpGitHash" />
+    </Exec>
+    <Exec Command="git rev-parse --abbrev-ref HEAD" ConsoleToMSBuild="true" StandardOutputImportance="low" ContinueOnError="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="NzpGitBranch" />
+    </Exec>
+    <PropertyGroup>
+      <NzpGitHash Condition="'$(NzpGitHash)' == ''">unknown</NzpGitHash>
+      <NzpGitBranch Condition="'$(NzpGitBranch)' == ''">unknown</NzpGitBranch>
+      <NzpBuildDate>$([System.DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss'))</NzpBuildDate>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(ProjectDir)source\_build_info.h" Overwrite="true"
+                      Lines="#define GIT_HASH &quot;$(NzpGitHash)&quot;;#define GIT_BRANCH &quot;$(NzpGitBranch)&quot;;#define BUILD_DATE &quot;$(NzpBuildDate)&quot;" />
+  </Target>
+</Project>

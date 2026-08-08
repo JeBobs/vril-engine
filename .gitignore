@@ -17,4 +17,9 @@ source/_build_info.h
 *.vpk
 *.velf
 *.sfo
-testing/working
+testing/workingbuild/
+source/_build_info.h
+_captures/
+xbox_deploy.env
+__pycache__/
+*.pyc

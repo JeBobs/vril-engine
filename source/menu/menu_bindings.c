@@ -99,9 +99,36 @@ void Menu_Bindings_PrevPage (void)
 
 void Menu_Bindings_Apply (void)
 {
-    // TODO
-    // Neccessary??
+    // Was an empty "TODO / Neccessary??". It is: rebinding a key updates the
+    // live binding table but nothing writes it down, and config.cfg was only
+    // ever saved from Host_Shutdown -- which a console never reaches, because
+    // it gets switched off rather than quit. Every rebind was lost at power-off.
+    Menu_ApplySettings();
 }
+
+#ifdef _XBOX
+/*
+=======================
+Menu_Bindings_RestoreDefaults
+
+Puts the pad back to the Xbox 360 Call of Duty layout.
+
+Exists because stale bindings are otherwise unrecoverable from inside the game:
+nzp.rc execs config.cfg AFTER default.cfg, so a config saved by an older build
+outranks the shipped defaults permanently, and the only symptom is that the
+controls are wrong with no way to put them back.
+
+The command does the work (in_xbox.c) so the same recovery is available from
+the console when the menu itself is hard to navigate -- which is exactly the
+situation a broken control scheme creates.
+=======================
+*/
+void Menu_Bindings_RestoreDefaults (void)
+{
+    Menu_SetSound (MENU_SND_ENTER);
+    Cbuf_AddText ("resetbinds\n");
+}
+#endif
 
 void Menu_Bindings_PrevMenu (void)
 {
@@ -177,6 +204,11 @@ void Menu_Bindings_Draw (void)
 
         Menu_DrawGreyButton(5, "NEXT PAGE");
         Menu_DrawButton(6, bindings_index++, "PREVIOUS PAGE", "Return to last Keybind page.", Menu_Bindings_PrevPage);
+
+#ifdef _XBOX
+        Menu_DrawDivider(7);
+        Menu_DrawButton(7, bindings_index++, "RESTORE DEFAULTS", "Put the Controller back to the default layout.", Menu_Bindings_RestoreDefaults);
+#endif
     }
 
     Menu_DrawButton(-2, bindings_index++, "APPLY", "Save & Apply Settings.", Menu_Bindings_Apply);

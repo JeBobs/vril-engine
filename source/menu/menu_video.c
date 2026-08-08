@@ -37,6 +37,14 @@ extern cvar_t r_runqmbparticles;
 extern cvar_t r_retro;
 extern cvar_t r_dithering;
 
+// gated rather than externed unconditionally: scr_safezone lives in the xbox
+// gl_draw.c and no other backend insets its 2D viewport, so an unguarded extern
+// fails to link on the four platforms that build this same file
+#ifdef _XBOX
+extern cvar_t scr_safezone;
+extern cvar_t vid_maxres;
+#endif
+
 void Menu_Video_ApplyShowFPS (void)
 {
     float current_showfps = show_fps.value;
@@ -87,8 +95,7 @@ void Menu_Video_ApplyDithering (void)
 
 void Menu_Configuration_ApplySettings (void)
 {
-    // no op
-    Menu_SetSound(MENU_SND_ENTER);
+	Menu_ApplySettings();
 }
 
 /*
@@ -180,11 +187,47 @@ void Menu_Video_Draw (void)
     Menu_DrawButton (6, video_items++, "TEXTURE FILTERING", "Choose 3D Environment Filtering Mode.", Menu_Video_ApplyTextureFiltering);
     Menu_DrawOptionButton (6, retro_string);
 
-    // Dithering 
+    // Rows past this point are conditional, so the position is counted out
+    // rather than written in -- otherwise a hidden row leaves a gap, or two
+    // optional rows land on top of each other.
+    int order = 7;
+
+    // Dithering
     if (platform_supports_dithering) {
-        Menu_DrawButton (7, video_items++, "DITHERING", "Toggle Decrease in Color Banding", Menu_Video_ApplyDithering);
-        Menu_DrawOptionButton (7, dithering_string);
+        Menu_DrawButton (order, video_items++, "DITHERING", "Toggle Decrease in Color Banding", Menu_Video_ApplyDithering);
+        Menu_DrawOptionButton (order, dithering_string);
+        order++;
     }
+
+#ifdef _XBOX
+    // Safe zone, for TVs that overscan and crop the HUD off the edges. The
+    // useful range is only about 0.00-0.10, hence the 0.01 increment and the
+    // value drawn alongside - five presses covers a normal TV. Clamped at
+    // GL_Set2D's own 0.25 limit so the handle has a real stop rather than three
+    // quarters of a bar where the number moves and nothing happens.
+    if (scr_safezone.value > 0.25f) {
+        Cvar_SetValue ("scr_safezone", 0.25f);
+    }
+
+    Menu_DrawButton (order, video_items++, "SAFE ZONE", "Shrink the HUD inward to fit TVs that crop the edges.", NULL);
+    Menu_DrawOptionSlider (order, video_items-1, 0, 1, scr_safezone, "scr_safezone", false, true, 0.01f);
+    order++;
+
+    // ceiling, not a demand - VID_DetectMode still checks the AV pack. 480 and
+    // 720 only; 1080i boots back to the launcher. two stops 240 apart, so no
+    // snapping needed.
+    Menu_DrawButton (order, video_items++, "MAX RESOLUTION", "Highest video mode to use. Applies on next launch.", NULL);
+    Menu_DrawOptionSlider (order, video_items-1, 480, 720, vid_maxres, "vid_maxres", false, true, 240.0f);
+
+    // A config written while 1080 was still selectable still holds it. The
+    // engine clamps on read so the console boots, but the menu would otherwise
+    // keep showing a value it can no longer reach.
+    if (vid_maxres.value > 720) {
+        Cvar_SetValue ("vid_maxres", 720);
+    }
+
+    order++;
+#endif
 
     Menu_DrawDivider(-2.5);
 	Menu_DrawButton(-2, video_items++, "APPLY", "Save & Apply Settings.", Menu_Configuration_ApplySettings);

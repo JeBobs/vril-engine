@@ -151,6 +151,10 @@ void Menu_Init (void)
 	Menu_InitUI();
 	Menu_ResetMenuButtons();
 
+#ifdef _XBOX
+	Menu_FirstRun_Init();
+#endif
+
 	Menu_SetVersionString();
 
 	// TODO - Achievements WIP
@@ -219,6 +223,12 @@ void Menu_Draw (void)
 		Menu_Main_Draw ();
 		break;
 
+#ifdef _XBOX
+	case m_start:
+		Menu_FirstRun_Draw ();
+		break;
+#endif
+
 	case m_stockmaps:
 		Menu_StockMaps_Draw ();
 		break;
@@ -229,6 +239,14 @@ void Menu_Draw (void)
 
 	case m_lobby:
 		Menu_Lobby_Draw ();
+		break;
+
+	case m_net:
+		Menu_Coop_Draw ();
+		break;
+
+	case m_slist:
+		Menu_Coop_Join_Draw ();
 		break;
 
 	case m_gamesettings:

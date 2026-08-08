@@ -347,6 +347,11 @@ void Host_Frame (float time);
 void Host_Quit_f (void);
 void Host_ClientCommands (char *fmt, ...);
 void Host_ShutdownServer (qboolean crash);
+// Writes config.cfg (bindings + archived cvars). Was private to host.c and
+// called only from Host_Shutdown, which is fine on a desktop and useless on a
+// console, where the machine gets switched off rather than quit. The menu's
+// APPLY buttons call it now.
+void Host_WriteConfiguration (void);
 
 extern qboolean		msg_suppress_1;		// suppresses resolution and cache size console output
 										//  an fullscreen DIB focus gain/loss
@@ -434,9 +439,11 @@ extern int argsort_comparator(const void *lhs, const void *rhs);
 extern func_t	EndFrame;
 
 
-#if defined(__3DS__) || defined(__SWITCH__)
+// Scratch arrays the GL backends batch immediate-mode geometry through. Xbox
+// shares the 3DS renderer, so it needs them too.
+#if defined(__3DS__) || defined(_XBOX) || defined(__SWITCH__)
 #define VERTEXARRAYSIZE 18360
 extern float gVertexBuffer[VERTEXARRAYSIZE];
 extern float gColorBuffer[VERTEXARRAYSIZE];
 extern float gTexCoordBuffer[VERTEXARRAYSIZE];
-#endif // __3DS__
+#endif // __3DS__ || _XBOX || __SWITCH__

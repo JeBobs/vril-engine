@@ -69,7 +69,16 @@ cvar_t	samelevel = {"samelevel","0"};
 
 cvar_t	show_fps = {"show_fps","0", true};	// set for running times - muff
 #ifndef __WII__
+// the shared 30 is handheld heritage. this drives a 60 Hz display and presents
+// are already vsync-locked, so capping at 30 threw away every other frame the
+// hardware was going to wait for anyway, and added input latency doing it
+#ifdef _XBOX
+#define CL_MAXFPS_DEFAULT	60
+cvar_t	cl_maxfps = {"cl_maxfps", "60", true};
+#else
+#define CL_MAXFPS_DEFAULT	30
 cvar_t	cl_maxfps = {"cl_maxfps", "30", true}; // dr_mabuse1981: maxfps setting
+#endif
 #endif // __WII__ creates a timing issue within Dolphin emu - and vsync is always on anyhow
 
 #ifdef __PSP__
@@ -274,10 +283,23 @@ void Host_WriteConfiguration (void)
 // config.cfg cvars
 	if (host_initialized && !isDedicated)
 	{
-		f = fopen(va("%s/%sconfig.cfg%s", com_gamedir, FILE_SPECIAL_PREFIX, FILE_SPECIAL_SUFFIX), "w");
+		char	path[MAX_OSPATH];
+
+#ifdef _XBOX
+		// T: title data - survives data re-deploys and read-only discs
+		snprintf (path, sizeof(path), "%s/config.cfg", Sys_SaveDir());
+#else
+		snprintf (path, sizeof(path), "%s/%sconfig.cfg%s",
+				  com_gamedir, FILE_SPECIAL_PREFIX, FILE_SPECIAL_SUFFIX);
+#endif
+
+		f = fopen(path, "w");
 		if (!f)
 		{
-			Con_Printf ("Couldn't write config.cfg.\n");
+			// naming the path matters on a console, where the only symptom is
+			// that settings don't survive a power cycle - and the cause is
+			// usually a read-only game directory rather than the settings
+			Con_Printf ("Couldn't write %s\n", path);
 			return;
 		}
 
@@ -530,7 +552,10 @@ qboolean Host_FilterTime (float time)
 {
 	realtime += (double)time;
 #ifndef __WII__
-   if (cl_maxfps.value < 1) Cvar_SetValue("cl_maxfps", 30);
+   // Recovers a nonsense value (a corrupt config, or a manual "cl_maxfps 0").
+   // Uses the platform default rather than a second hard-coded 30, so it does
+   // not quietly halve the frame rate on the platform whose default is 60.
+   if (cl_maxfps.value < 1) Cvar_SetValue("cl_maxfps", CL_MAXFPS_DEFAULT);
    if (!cls.timedemo && realtime - oldrealtime < 1.0/(double)cl_maxfps.value)
 		return false;		// framerate is too high
 #else
@@ -910,6 +935,19 @@ void Host_Init (quakeparms_t *parms)
 	}
 	Preload();
 	Cbuf_InsertText ("exec nzp.rc\n");
+
+#ifdef _XBOX
+	// runs after the whole nzp.rc chain, since InsertText puts the exec at the
+	// front while this appends. if none of those configs bound a scheme,
+	// checkbinds installs the built-in one - a game directory copied from
+	// somewhere without the xbox bind lines otherwise comes up almost entirely
+	// unbound, with no way to fix it from a menu you can no longer operate
+	Cbuf_AddText ("checkbinds\n");
+	// Same reason, same ordering: archived cvars only hold their saved
+	// values once the configs have executed, so the first-run test cannot
+	// run inline at the end of Host_Init either.
+	Cbuf_AddText ("checksetup\n");
+#endif
 
 	Hunk_AllocName (0, "-HOST_HUNKLEVEL-");
 	host_hunklevel = Hunk_LowMark ();

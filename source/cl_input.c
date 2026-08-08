@@ -198,6 +198,43 @@ void IN_GrenadeDown (void) {KeyDown(&in_grenade);}
 void IN_GrenadeUp (void) {KeyUp(&in_grenade);}
 void IN_SwitchDown (void) {KeyDown(&in_switch);}
 void IN_SwitchUp (void) {KeyUp(&in_switch);}
+/*
+===============
+IN_UseReload
+
+One button that both interacts and reloads, the way Call of Duty resolves those
+two actions contextually on a single key. NZ:P keeps them as separate commands,
+so this drives both.
+
+It exists as a REAL command rather than an alias, and that distinction matters.
+An alias cannot do this safely for two reasons:
+
+  * Cmd_ExecuteString hands an alias its body with Cbuf_InsertText and DROPS the
+    arguments, so the key number never arrives. KeyDown then takes its k = -1
+    "typed manually at the console" path.
+
+  * Cbuf_InsertText places the body at the FRONT of the command buffer. With a
+    press and a release both in flight, the release can end up executing before
+    the press -- which leaves in_use and in_reload held down permanently. Every
+    later frame then reports use and reload as pressed, so firing, or indeed
+    doing nothing at all, keeps triggering both.
+
+Registered as a command, the key number is passed through intact and both
+buttons track their key properly.
+===============
+*/
+void IN_UseReloadDown (void)
+{
+	IN_UseDown();
+	KeyDown(&in_reload);
+}
+
+void IN_UseReloadUp (void)
+{
+	IN_UseUp();
+	KeyUp(&in_reload);
+}
+
 void IN_ReloadDown (void) {KeyDown(&in_reload);}
 void IN_ReloadUp (void) {KeyUp(&in_reload);}
 void IN_KnifeDown (void) {KeyDown(&in_knife);}
@@ -329,7 +366,7 @@ void CL_AdjustAngles (void)
 	
 #ifdef __PSP__
 	cl_sensitivity = in_sensitivity.value;
-#elif defined(__3DS__) || defined (__SWITCH__)
+#elif defined(__3DS__) || defined(_XBOX) || defined(__SWITCH__)
 	cl_sensitivity = sensitivity.value;
 #else
 	cl_sensitivity = 1.0f;
@@ -777,6 +814,8 @@ void CL_InitInput (void)
 	Cmd_AddCommand ("+switch", IN_SwitchDown);
 	Cmd_AddCommand ("-switch", IN_SwitchUp);
 	Cmd_AddCommand ("+reload", IN_ReloadDown);
+	Cmd_AddCommand ("+usereload", IN_UseReloadDown);
+	Cmd_AddCommand ("-usereload", IN_UseReloadUp);
 	Cmd_AddCommand ("-reload", IN_ReloadUp);
 	Cmd_AddCommand ("+knife", IN_KnifeDown);
 	Cmd_AddCommand ("-knife", IN_KnifeUp);

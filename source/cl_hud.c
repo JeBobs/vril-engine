@@ -196,6 +196,24 @@ void HUD_Init (void)
 	b_rt = Image_LoadImage ("gfx/butticons/backr1", IMAGE_TGA, 0, true, false);
 	b_start = Image_LoadImage ("gfx/butticons/funcstart", IMAGE_TGA, 0, true, false);
 	b_select = Image_LoadImage ("gfx/butticons/funcselect", IMAGE_TGA, 0, true, false);
+#elif defined(_XBOX)
+	// by letter, not position. these are named for where a button sits, and the
+	// 3DS branch maps them Nintendo-style - doing that here put a "B" glyph on
+	// Xbox's A button. here A is bottom, B right, X left, Y top.
+	b_bottomface = Image_LoadImage ("gfx/butticons/facebt_a", IMAGE_TGA, 0, true, false);	// A
+	b_rightface = Image_LoadImage ("gfx/butticons/facebt_b", IMAGE_TGA, 0, true, false);		// B
+	b_leftface = Image_LoadImage ("gfx/butticons/facebt_x", IMAGE_TGA, 0, true, false);		// X
+	b_topface = Image_LoadImage ("gfx/butticons/facebt_y", IMAGE_TGA, 0, true, false);		// Y
+	b_left = Image_LoadImage ("gfx/butticons/dir_left", IMAGE_TGA, 0, true, false);
+	b_right = Image_LoadImage ("gfx/butticons/dir_right", IMAGE_TGA, 0, true, false);
+	b_up = Image_LoadImage ("gfx/butticons/dir_up", IMAGE_TGA, 0, true, false);
+	b_down = Image_LoadImage ("gfx/butticons/dir_down", IMAGE_TGA, 0, true, false);
+	b_lt = Image_LoadImage ("gfx/butticons/shldr_l", IMAGE_TGA, 0, true, false);
+	b_rt = Image_LoadImage ("gfx/butticons/shldr_r", IMAGE_TGA, 0, true, false);
+	b_zlt = Image_LoadImage ("gfx/butticons/shldr_zl", IMAGE_TGA, 0, true, false);	// white
+	b_zrt = Image_LoadImage ("gfx/butticons/shldr_zr", IMAGE_TGA, 0, true, false);	// black
+	b_start = Image_LoadImage ("gfx/butticons/func_sta", IMAGE_TGA, 0, true, false);
+	b_select = Image_LoadImage ("gfx/butticons/func_sel", IMAGE_TGA, 0, true, false);
 #elif __3DS__
 	b_rightface = Image_LoadImage ("gfx/butticons/facebt_a", IMAGE_TGA, 0, true, false);
 	b_bottomface = Image_LoadImage ("gfx/butticons/facebt_b", IMAGE_TGA, 0, true, false);

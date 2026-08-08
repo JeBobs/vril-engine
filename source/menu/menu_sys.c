@@ -287,6 +287,12 @@ void Menu_SetPreviousMenu (void)
 		case m_lobby:
 			Menu_Lobby_Set();
 			break;
+		case m_net:
+			Menu_Coop_Set();
+			break;
+		case m_slist:
+			Menu_Coop_Join_Set();
+			break;
 		case m_custommaps:
 			Menu_CustomMaps_Set();
 			break;
@@ -337,6 +343,12 @@ void Menu_KeyInput (int key)
 {
 	if (in_bind) {
 		Menu_WaitForKeybind (key);
+		return;
+	}
+
+	// The direct-connect octet spinner owns the cursor keys while it is up.
+	if (menu_coop_editing_ip) {
+		Menu_Coop_IPKey (key);
 		return;
 	}
 

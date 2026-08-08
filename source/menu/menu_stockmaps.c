@@ -38,7 +38,17 @@ void Menu_StockMaps_SetRandomMap (void)
     Menu_Lobby_Set();
 }
 
-void Menu_StockMaps_SetMainMenu (void) { if (menu_is_solo) {Menu_Main_Set();} };
+// Coming from COOPERATIVE, "back" belongs to the Create Game menu rather than
+// the main menu. Before menu_coop.c existed this had no else branch at all, so
+// with menu_is_solo false the button simply did nothing.
+void Menu_StockMaps_SetMainMenu (void)
+{
+	if (menu_is_solo) {
+		Menu_Main_Set();
+	} else {
+		Menu_Coop_Set();
+	}
+};
 
 /*
 =======================

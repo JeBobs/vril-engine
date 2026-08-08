@@ -41,6 +41,15 @@ extern cvar_t	in_tolerance;
 extern cvar_t	in_anub_mode;
 extern cvar_t	m_pitch;
 
+// Dual-analog calibration, defined in platform/xbox/in_xbox.c. Gated because no
+// other backend has a second stick to calibrate -- the PSP nub and the 3DS Circle
+// Pad Pro are served by the A-NUB rows further down.
+#ifdef _XBOX
+extern cvar_t	in_deadzone;
+extern cvar_t	in_saturation;
+extern cvar_t	in_sens_vertical;
+#endif
+
 /*
 ===============
 Menu_Controls_Set
@@ -52,6 +61,13 @@ void Menu_Controls_Set (void)
 
 #ifdef __PSP__
 	has_anub = true;
+#elif defined(_XBOX)
+	// the A-NUB rows describe a single nub switchable between look and move,
+	// which isn't what this pad is - it gets the dual-analog block below. the
+	// A-NUB MODE toggle was worse than redundant here: IN_Init forces
+	// in_anub_mode to 1 anyway, so it offered a setting that broke looking and
+	// then silently reverted on the next boot
+	has_anub = false;
 #elif __3DS__
 	if (circlepadpro_flag || new3ds_flag) {
 		has_anub = true;
@@ -129,8 +145,7 @@ void Menu_Controls_ApplyAnubMode (void)
 
 void Menu_Controls_ApplySettings (void)
 {
-    // no op
-    Menu_SetSound(MENU_SND_ENTER);
+	Menu_ApplySettings();
 }
 
 /*
@@ -158,9 +173,20 @@ void Menu_Controls_Draw (void)
 	Menu_DrawButton (controls_buttons++, controls_index++, "AIM ASSIST", "Toggle Assisted-Aim to Improve Targetting.", Menu_Controls_ApplyAimAssist);
 	Menu_DrawOptionButton (controls_buttons-1, aimassist_string);
 
+#ifdef _XBOX
+	// Two sticks means two axes worth setting independently. These used to be
+	// one slider with a fixed multiplier on pitch, so the only way to change how
+	// fast the camera looked up and down was to change how fast it turned.
+	Menu_DrawButton (controls_buttons++, controls_index++, "HORIZONTAL SENSITIVITY", "How fast the Camera turns Left and Right.", NULL);
+	Menu_DrawOptionSlider (controls_buttons-1, controls_index-1, 0, 10, global_sensitivity, "sensitivity", false, true, 1);
+
+	Menu_DrawButton (controls_buttons++, controls_index++, "VERTICAL SENSITIVITY", "How fast the Camera looks Up and Down.", NULL);
+	Menu_DrawOptionSlider (controls_buttons-1, controls_index-1, 0, 10, in_sens_vertical, "in_sens_vertical", false, true, 1);
+#else
 	// Look Sensitivity
 	Menu_DrawButton (controls_buttons++, controls_index++, "LOOK SENSITIVITY", "Alter look Sensitivity.", NULL);
 	Menu_DrawOptionSlider (controls_buttons-1, controls_index-1, 0, 10, global_sensitivity, "sensitivity", false, true, 1);
+#endif
 
 	// Look Acceleration
 	Menu_DrawButton (controls_buttons++, controls_index++, "LOOK ACCELERATION", "Alter look Acceleration.", NULL);
@@ -179,6 +205,18 @@ void Menu_Controls_Draw (void)
 		Menu_DrawButton (controls_buttons++, controls_index++, "A-NUB MODE", "Toggle between Look and Move A-Nub Options.", Menu_Controls_ApplyAnubMode);
 		Menu_DrawOptionButton (controls_buttons-1, anub_string);
 	}
+
+#ifdef _XBOX
+	// percentages of full deflection, which is how a console presents them and
+	// what gets a usable slider out of int bounds. bounded where the setting
+	// stops meaning anything rather than at 0 and 100: a dead zone past half the
+	// stick is unusable, and a max below half saturates almost immediately
+	Menu_DrawButton (controls_buttons++, controls_index++, "STICK DEADZONE", "How far a Stick must move before it registers.", NULL);
+	Menu_DrawOptionSlider (controls_buttons-1, controls_index-1, 0, 50, in_deadzone, "in_deadzone", false, true, 1);
+
+	Menu_DrawButton (controls_buttons++, controls_index++, "STICK MAX", "Deflection treated as fully pressed. Lower it for worn Sticks.", NULL);
+	Menu_DrawOptionSlider (controls_buttons-1, controls_index-1, 50, 100, in_saturation, "in_saturation", false, true, 1);
+#endif
 
 	// Bindings
 	Menu_DrawButton (controls_buttons++, controls_index++, "BINDINGS", "Change Input Bindings.", Menu_Bindings_Set);

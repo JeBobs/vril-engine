@@ -38,11 +38,24 @@ cvar_t	lookspring = {"lookspring","0", true};
 cvar_t	lookstrafe = {"lookstrafe","0", true};
 #ifdef __PSP__
 cvar_t	in_sensitivity = {"sensitivity","3", true};
+#elif defined(_XBOX)
+// On Xbox this is specifically the HORIZONTAL look sensitivity; in_sens_vertical
+// (platform/xbox/in_xbox.c) is its vertical counterpart. The 8 the other
+// backends use is aimed at a single analog nub with a much shorter throw than a
+// pair of full-size sticks, and reads as far too fast on a pad.
+cvar_t	sensitivity = {"sensitivity","2", true};
 #else
 cvar_t	sensitivity = {"sensitivity","8", true};
 #endif // __PSP__
 cvar_t	in_tolerance = {"tolerance","0.25", true};
+#ifdef _XBOX
+// Half strength. The ramp reaches IN_ACCEL_MAX (2.25x) at full value, which is
+// a lot of extra turn rate to have on by default once the base sensitivity is
+// no longer fighting to feel fast enough.
+cvar_t	in_acceleration = {"acceleration","0.6", true};
+#else
 cvar_t	in_acceleration = {"acceleration","1.0", true};
+#endif
 
 cvar_t	cl_rocket2grenade = {"cl_r2g", "0"};
 cvar_t	cl_deadbodyfilter = {"cl_deadbodyfilter", "0"};
